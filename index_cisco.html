@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CCNA 2 SRWE — Plateforme de Révision</title>
+  <link rel="stylesheet" href="style_cisco.css">
+</head>
+<body>
+
+  <!-- Barre de navigation supérieure -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <button id="btn-home" class="brand" aria-label="Retour au tableau de bord">
+        <span class="brand-icon">🌐</span>
+        <div class="brand-text">
+          <span class="brand-title">CCNA 2 • SRWE</span>
+          <span class="brand-sub">Switching, Routing & Wireless</span>
+        </div>
+      </button>
+
+      <div class="navbar-actions">
+        <button id="theme-toggle" class="icon-btn" title="Changer de thème" aria-label="Basculer le mode sombre">
+          <span id="theme-icon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ==================== VUE 1 : TABLEAU DE BORD ==================== -->
+    <section id="dashboard-view">
+      <!-- Carte de progression globale -->
+      <div class="hero-card">
+        <div class="hero-header">
+          <div>
+            <h1>Tableau de bord de révision</h1>
+            <p class="subtitle">Maîtrise les 17 modules du cursus Cisco SRWE v7.02 avec fiches, flashcards et quiz.</p>
+          </div>
+          <button id="btn-reset-progress" class="btn-ghost-danger" title="Réinitialiser la progression">
+            ↺ Réinitialiser
+          </button>
+        </div>
+
+        <div class="progress-wrapper">
+          <div class="progress-labels">
+            <span>Progression globale du programme</span>
+            <strong id="global-progress-text">0%</strong>
+          </div>
+          <div class="progress-track">
+            <div id="global-progress-fill" class="progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">Modules validés</span>
+            <strong id="stat-modules" class="stat-value">0 / 17</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Score moyen Quiz</span>
+            <strong id="stat-quiz-avg" class="stat-value">—</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Flashcards maîtrisées</span>
+            <strong id="stat-flashcards" class="stat-value">0 / 0</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recherche et filtres par bloc d'examen -->
+      <div class="controls-bar">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Rechercher un module, un protocole (VLAN, SSH, STP...)">
+        </div>
+        <div id="filter-bar" class="filter-pills">
+          <button class="pill active" data-block="all">Tous (17)</button>
+          <button class="pill" data-block="1">Bloc 1 : Switching & VLANs</button>
+          <button class="pill" data-block="2">Bloc 2 : Redondance</button>
+          <button class="pill" data-block="3">Bloc 3 : Dispo & IP</button>
+          <button class="pill" data-block="4">Bloc 4 : Sécu L2 & WLAN</button>
+          <button class="pill" data-block="5">Bloc 5 : Routage & v1.1</button>
+        </div>
+      </div>
+
+      <!-- Grille des modules -->
+      <div id="modules-grid" class="modules-grid"></div>
+    </section>
+
+    <!-- ==================== VUE 2 : ESPACE MODULE ==================== -->
+    <section id="module-view" class="hidden">
+      <div class="module-topbar">
+        <button id="btn-back-dashboard" class="btn-secondary">
+          ← Retour aux modules
+        </button>
+        <button id="btn-toggle-complete" class="btn-outline">
+          ✓ Marquer comme révisé
+        </button>
+      </div>
+
+      <div class="module-header-card">
+        <span id="module-badge" class="badge">Module 1</span>
+        <h1 id="module-title">Titre du module</h1>
+        <p id="module-subtitle" class="subtitle"></p>
+      </div>
+
+      <!-- Onglets Fiche / Flashcards / Quiz -->
+      <div class="tabs-bar" role="tablist">
+        <button class="tab-btn active" data-tab="summary" role="tab">
+          📖 Fiche de synthèse
+        </button>
+        <button class="tab-btn" data-tab="flashcards" role="tab">
+          🗂️ Flashcards <span id="tab-fc-count" class="tab-badge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="quiz" role="tab">
+          🎯 Mode Quiz <span id="tab-quiz-score" class="tab-badge">—</span>
+        </button>
+      </div>
+
+      <!-- Contenu des 3 onglets -->
+      <div id="tab-summary" class="tab-panel active"></div>
+      <div id="tab-flashcards" class="tab-panel hidden"></div>
+      <div id="tab-quiz" class="tab-panel hidden"></div>
+    </section>
+
+  </main>
+
+  <script src="js_module.js"></script>
+  <script src="js_cisco.js"></script>
+</body>
+</html>
