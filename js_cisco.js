@@ -17,6 +17,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let quizScore = 0;
   let quizAnswered = false;
 
+  // État Cas Pratique (Terminal CLI)
+  let labState = null;
+
   // Références DOM
   const dashboardView = document.getElementById("dashboard-view");
   const moduleView = document.getElementById("module-view");
@@ -26,6 +29,68 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const themeToggle = document.getElementById("theme-toggle");
   const themeIcon = document.getElementById("theme-icon");
+
+  // ==================== INJECTION ONGLET & STYLES LAB CLI ====================
+  function ensureLabTabSetup() {
+    if (!document.getElementById("cli-lab-styles")) {
+      const style = document.createElement("style");
+      style.id = "cli-lab-styles";
+      style.textContent = `
+        .lab-layout { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; align-items: start; }
+        @media (max-width: 900px) { .lab-layout { grid-template-columns: 1fr; } }
+        .lab-card { background: var(--bg-card, var(--card-bg, var(--surface, #ffffff))); color: var(--text-main, var(--text, #0f172a)); border: 1px solid var(--border, var(--border-color, #e2e8f0)); border-radius: 12px; padding: 20px; }
+        [data-theme="dark"] .lab-card { background: var(--bg-card, var(--card-bg, var(--surface, #111827))); color: var(--text-main, var(--text, #f1f5f9)); border-color: var(--border, var(--border-color, #1e293b)); }
+        .lab-scenario { margin: 10px 0 16px; line-height: 1.55; color: var(--text-muted, #64748b); font-size: 0.95rem; }
+        [data-theme="dark"] .lab-scenario { color: var(--text-muted, #94a3b8); }
+        .lab-steps { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 10px; }
+        .lab-step { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border, var(--border-color, #cbd5e1)); font-size: 0.9rem; transition: all 0.2s; }
+        [data-theme="dark"] .lab-step { border-color: #1e293b; }
+        .lab-step.done { background: rgba(16, 185, 129, 0.14); border-color: #10b981; }
+        .lab-step.current { border-color: #0284c7; background: rgba(2, 132, 199, 0.12); }
+        .lab-step-icon { font-size: 1rem; line-height: 1.3; }
+        .lab-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .lab-hint-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(245, 158, 11, 0.14); border-left: 3px solid #f59e0b; font-size: 0.88rem; }
+        .lab-solution-box { margin-top: 12px; background: #0b1120; color: #e2e8f0; padding: 12px; border-radius: 8px; border: 1px solid #1e293b; font-family: monospace; font-size: 0.85rem; white-space: pre-wrap; }
+        .ios-terminal { background: #0b1120; color: #e2e8f0; border-radius: 12px; border: 1px solid #1e293b; overflow: hidden; font-family: "Fira Code", "Cascadia Code", Consolas, monospace; box-shadow: 0 10px 25px rgba(0,0,0,0.25); }
+        .ios-term-bar { background: #1e293b; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; color: #94a3b8; }
+        .ios-dots { display: flex; gap: 6px; }
+        .ios-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .ios-term-output { height: 340px; overflow-y: auto; padding: 14px; font-size: 0.88rem; line-height: 1.5; display: flex; flex-direction: column; gap: 4px; }
+        .ios-line-cmd { color: #f8fafc; }
+        .ios-line-ok { color: #34d399; }
+        .ios-line-err { color: #f87171; }
+        .ios-line-info { color: #38bdf8; }
+        .ios-input-row { display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: #0f172a; border-top: 1px solid #1e293b; }
+        .ios-prompt { color: #38bdf8; font-weight: 600; font-size: 0.88rem; white-space: nowrap; }
+        .ios-input { flex: 1; background: transparent; border: none; outline: none; color: #f8fafc; font-family: inherit; font-size: 0.88rem; }
+      `;
+      document.head.appendChild(style);
+    }
+
+    if (!document.querySelector('.tab-btn[data-tab="lab"]')) {
+      const refBtn = document.querySelector('.tab-btn[data-tab="quiz"]');
+      if (refBtn && refBtn.parentElement) {
+        const existingBadge = document.getElementById("tab-quiz-score");
+        const badgeClass = existingBadge ? existingBadge.className : "tab-badge";
+        const labBtn = document.createElement("button");
+        labBtn.className = "tab-btn";
+        labBtn.dataset.tab = "lab";
+        labBtn.innerHTML = `💻 Cas Pratique <span class="${badgeClass}" id="tab-lab-status">CLI</span>`;
+        labBtn.addEventListener("click", () => switchTab("lab"));
+        refBtn.parentElement.appendChild(labBtn);
+      }
+    }
+
+    if (!document.getElementById("tab-lab")) {
+      const quizPanel = document.getElementById("tab-quiz");
+      if (quizPanel && quizPanel.parentElement) {
+        const labPanel = document.createElement("div");
+        labPanel.id = "tab-lab";
+        labPanel.className = "tab-panel hidden";
+        quizPanel.parentElement.appendChild(labPanel);
+      }
+    }
+  }
 
   // ==================== GESTION DU THÈME (DARK MODE) ====================
   function initTheme() {
@@ -48,11 +113,15 @@ document.addEventListener("DOMContentLoaded", () => {
   function loadProgress() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.completedLabs) parsed.completedLabs = [];
+        return parsed;
+      }
     } catch (e) {
       console.warn("Erreur lecture localStorage", e);
     }
-    return { completedModules: [], quizScores: {}, masteredCards: {} };
+    return { completedModules: [], completedLabs: [], quizScores: {}, masteredCards: {} };
   }
 
   function saveProgress() {
@@ -65,7 +134,6 @@ document.addEventListener("DOMContentLoaded", () => {
     moduleView.classList.add("hidden");
     currentModule = null;
 
-    // Calcul des stats globales
     const totalModules = SRWE_MODULES.length;
     const completedCount = progress.completedModules.length;
     const percent = Math.round((completedCount / totalModules) * 100);
@@ -74,7 +142,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("global-progress-fill").style.width = `${percent}%`;
     document.getElementById("stat-modules").textContent = `${completedCount} / ${totalModules}`;
 
-    // Moyenne Quiz
     const scoreValues = Object.values(progress.quizScores);
     const avgEl = document.getElementById("stat-quiz-avg");
     if (scoreValues.length > 0) {
@@ -84,7 +151,6 @@ document.addEventListener("DOMContentLoaded", () => {
       avgEl.textContent = "—";
     }
 
-    // Flashcards maîtrisées
     const totalCards = SRWE_MODULES.reduce((acc, m) => acc + (m.flashcards ? m.flashcards.length : 0), 0);
     const masteredCount = Object.values(progress.masteredCards).reduce((acc, arr) => acc + arr.length, 0);
     document.getElementById("stat-flashcards").textContent = `${masteredCount} / ${totalCards}`;
@@ -108,14 +174,16 @@ document.addEventListener("DOMContentLoaded", () => {
     modulesGrid.innerHTML = filtered.map((mod) => {
       const isDone = progress.completedModules.includes(mod.id);
       const bestScore = progress.quizScores[mod.id];
+      const labDone = (progress.completedLabs || []).includes(mod.id);
 
       let statusHtml = `<span class="status-pill status-todo">À réviser</span>`;
       if (mod.comingSoon) statusHtml = `<span class="status-pill status-soon">À ajouter</span>`;
       else if (isDone) statusHtml = `<span class="status-pill status-done">✓ Validé</span>`;
 
+      const labBadge = mod.lab ? ` • 💻 TP${labDone ? " ✓" : ""}` : "";
       const metaLeft = mod.comingSoon
-        ? `Prêt pour data.js`
-        : `🗂️ ${mod.flashcards.length} cartes • 🎯 ${mod.quiz.length} QCM`;
+        ? `Prêt pour js_module.js`
+        : `🗂️ ${mod.flashcards.length} cartes • 🎯 ${mod.quiz.length} QCM${labBadge}`;
 
       const metaRight = bestScore !== undefined ? `Meilleur score : <strong>${bestScore}%</strong>` : "";
 
@@ -135,7 +203,6 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }).join("");
 
-    // Écouteurs d'ouverture de module
     document.querySelectorAll(".module-card:not(.locked)").forEach((card) => {
       card.addEventListener("click", () => openModule(Number(card.dataset.id)));
     });
@@ -146,6 +213,8 @@ document.addEventListener("DOMContentLoaded", () => {
     currentModule = SRWE_MODULES.find((m) => m.id === id);
     if (!currentModule || currentModule.comingSoon) return;
 
+    ensureLabTabSetup();
+
     dashboardView.classList.add("hidden");
     moduleView.classList.remove("hidden");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -154,11 +223,15 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("module-title").textContent = currentModule.title;
     document.getElementById("module-subtitle").textContent = currentModule.subtitle;
 
+    const labBtn = document.querySelector('.tab-btn[data-tab="lab"]');
+    if (labBtn) labBtn.classList.toggle("hidden", !currentModule.lab);
+
     updateCompleteButton();
     updateTabBadges();
     renderSummary();
     initFlashcards();
     initQuiz();
+    if (currentModule.lab) initLab();
     switchTab("summary");
   }
 
@@ -173,6 +246,12 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("tab-fc-count").textContent = currentModule.flashcards.length;
     const score = progress.quizScores[currentModule.id];
     document.getElementById("tab-quiz-score").textContent = score !== undefined ? `${score}%` : `${currentModule.quiz.length} Q`;
+
+    const labBadge = document.getElementById("tab-lab-status");
+    if (labBadge && currentModule.lab) {
+      const done = (progress.completedLabs || []).includes(currentModule.id);
+      labBadge.textContent = done ? "✓" : "CLI";
+    }
   }
 
   function switchTab(tabName) {
@@ -183,6 +262,10 @@ document.addEventListener("DOMContentLoaded", () => {
       panel.classList.toggle("hidden", panel.id !== `tab-${tabName}`);
       panel.classList.toggle("active", panel.id === `tab-${tabName}`);
     });
+    if (tabName === "lab") {
+      const input = document.getElementById("ios-cli-input");
+      if (input) input.focus();
+    }
   }
 
   // ==================== ONGLET 1 : FICHE DE SYNTHÈSE ====================
@@ -249,7 +332,6 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     }).join("");
 
-    // Boutons Copier CLI
     container.querySelectorAll(".copy-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const text = currentModule.sections[Number(btn.dataset.cliIdx)].cli;
@@ -434,7 +516,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const pct = Math.round((quizScore / total) * 100);
     const passed = pct >= 80;
 
-    // Sauvegarde du meilleur score & validation auto si >= 80%
     const prevBest = progress.quizScores[currentModule.id] || 0;
     if (pct >= prevBest) progress.quizScores[currentModule.id] = pct;
 
@@ -469,6 +550,284 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-retry-quiz").addEventListener("click", () => initQuiz());
   }
 
+  // ==================== ONGLET 4 : CAS PRATIQUE CLI CISCO IOS ====================
+  function initLab() {
+    const lab = currentModule.lab;
+    if (!lab) return;
+
+    const stepsClone = lab.steps.map((s) => ({
+      ...s,
+      commands: s.commands.map((c) => ({ ...c, completed: false }))
+    }));
+
+    labState = {
+      deviceName: lab.deviceName || "Switch",
+      mode: ">",
+      context: null,
+      steps: stepsClone,
+      history: [],
+      historyIdx: -1,
+      showHint: false,
+      showSolution: false,
+      logs: [
+        { type: "info", text: `Console Cisco IOS prête. Tape tes commandes ci-dessous (ou "?" pour l'aide).` }
+      ]
+    };
+
+    renderLab();
+  }
+
+  function getCurrentPrompt() {
+    return `${labState.deviceName}${labState.mode}`;
+  }
+
+  function getFirstPendingStep() {
+    return labState.steps.find((st) => st.commands.some((c) => !c.completed)) || null;
+  }
+
+  function renderLab() {
+    const container = document.getElementById("tab-lab");
+    const lab = currentModule.lab;
+    if (!container || !lab || !labState) return;
+
+    const totalCmds = labState.steps.reduce((acc, s) => acc + s.commands.length, 0);
+    const doneCmds = labState.steps.reduce((acc, s) => acc + s.commands.filter((c) => c.completed).length, 0);
+    const allDone = doneCmds === totalCmds;
+    const pendingStep = getFirstPendingStep();
+
+    container.innerHTML = `
+      <div class="lab-layout">
+        <div class="lab-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <h2 style="margin:0; font-size:1.15rem;">${escapeHtml(lab.title)}</h2>
+            <span class="badge">${doneCmds} / ${totalCmds} cmd</span>
+          </div>
+          <p class="lab-scenario">${escapeHtml(lab.scenario)}</p>
+
+          <ul class="lab-steps">
+            ${labState.steps.map((st) => {
+              const stepDone = st.commands.every((c) => c.completed);
+              const isCurrent = !stepDone && pendingStep === st;
+              return `
+                <li class="lab-step ${stepDone ? "done" : ""} ${isCurrent ? "current" : ""}">
+                  <span class="lab-step-icon">${stepDone ? "✅" : isCurrent ? "▶️" : "⬜"}</span>
+                  <span>${escapeHtml(st.label)}</span>
+                </li>
+              `;
+            }).join("")}
+          </ul>
+
+          ${allDone ? `<div class="quiz-explanation is-correct" style="margin-bottom:12px;"><strong>🎉 Cas pratique réussi !</strong> Toutes les commandes Cisco IOS ont été validées avec succès.</div>` : ""}
+
+          <div class="lab-actions">
+            <button class="btn-secondary" id="lab-btn-hint">${labState.showHint ? "Masquer l'indice" : "💡 Indice"}</button>
+            <button class="btn-secondary" id="lab-btn-sol">${labState.showSolution ? "Masquer le corrigé" : "👁️ Corrigé"}</button>
+            <button class="btn-outline" id="lab-btn-reset">↺ Réinitialiser</button>
+          </div>
+
+          ${labState.showHint && pendingStep ? `<div class="lab-hint-box"><strong>Indice étape en cours :</strong> ${escapeHtml(pendingStep.hint)}</div>` : ""}
+          ${labState.showSolution ? `<div class="lab-solution-box">${escapeHtml(lab.solution)}</div>` : ""}
+        </div>
+
+        <div class="ios-terminal" id="ios-terminal-box">
+          <div class="ios-term-bar">
+            <div class="ios-dots">
+              <span class="ios-dot" style="background:#ef4444;"></span>
+              <span class="ios-dot" style="background:#f59e0b;"></span>
+              <span class="ios-dot" style="background:#10b981;"></span>
+            </div>
+            <span>Cisco IOS CLI — ${escapeHtml(labState.deviceName)}</span>
+            <span>Mode : ${escapeHtml(labState.mode)}</span>
+          </div>
+
+          <div class="ios-term-output" id="ios-term-output">
+            ${labState.logs.map((entry) => `<div class="ios-line-${entry.type}">${escapeHtml(entry.text)}</div>`).join("")}
+          </div>
+
+          <div class="ios-input-row">
+            <span class="ios-prompt">${escapeHtml(getCurrentPrompt())}</span>
+            <input type="text" id="ios-cli-input" class="ios-input" placeholder="Tape une commande Cisco IOS et appuie sur Entrée..." autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+      </div>
+    `;
+
+    const outEl = document.getElementById("ios-term-output");
+    outEl.scrollTop = outEl.scrollHeight;
+
+    const inputEl = document.getElementById("ios-cli-input");
+    inputEl.focus();
+
+    document.getElementById("ios-terminal-box").addEventListener("click", () => inputEl.focus());
+
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        handleLabCommand(inputEl.value);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (labState.history.length > 0 && labState.historyIdx < labState.history.length - 1) {
+          labState.historyIdx++;
+          inputEl.value = labState.history[labState.history.length - 1 - labState.historyIdx];
+        }
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (labState.historyIdx > 0) {
+          labState.historyIdx--;
+          inputEl.value = labState.history[labState.history.length - 1 - labState.historyIdx];
+        } else {
+          labState.historyIdx = -1;
+          inputEl.value = "";
+        }
+      }
+    });
+
+    document.getElementById("lab-btn-hint").addEventListener("click", () => {
+      labState.showHint = !labState.showHint;
+      renderLab();
+    });
+
+    document.getElementById("lab-btn-sol").addEventListener("click", () => {
+      labState.showSolution = !labState.showSolution;
+      renderLab();
+    });
+
+    document.getElementById("lab-btn-reset").addEventListener("click", () => initLab());
+  }
+
+  function handleLabCommand(rawInput) {
+    const cmd = rawInput.trim();
+    const promptBefore = getCurrentPrompt();
+    if (!cmd) return;
+
+    labState.history.push(cmd);
+    labState.historyIdx = -1;
+    labState.logs.push({ type: "cmd", text: `${promptBefore} ${cmd}` });
+
+    if (/^(clear|cls)$/i.test(cmd)) {
+      labState.logs = [];
+      renderLab();
+      return;
+    }
+
+    if (cmd === "?" || /^help$/i.test(cmd)) {
+      const pending = getFirstPendingStep();
+      labState.logs.push({
+        type: "info",
+        text: pending
+          ? `Aide (${labState.mode}) : ${pending.hint}`
+          : "Toutes les étapes de ce cas pratique sont déjà validées !"
+      });
+      renderLab();
+      return;
+    }
+
+    if (/^exit$/i.test(cmd)) {
+      if (["(config-if)#", "(config-if-range)#", "(config-subif)#", "(config-vlan)#", "(config-line)#"].includes(labState.mode)) {
+        labState.mode = "(config)#";
+        labState.context = null;
+      } else if (labState.mode === "(config)#") {
+        labState.mode = "#";
+        labState.context = null;
+      } else if (labState.mode === "#") {
+        labState.mode = ">";
+        labState.context = null;
+      }
+      renderLab();
+      return;
+    }
+
+    if (/^end$/i.test(cmd)) {
+      if (labState.mode.startsWith("(config")) {
+        labState.mode = "#";
+        labState.context = null;
+        labState.logs.push({ type: "info", text: "%SYS-5-CONFIG_I: Configured from console by console" });
+      }
+      labState.steps.forEach((st) => {
+        st.commands.forEach((c) => {
+          if (!c.completed && c.regex.test(cmd)) c.completed = true;
+        });
+      });
+      checkLabCompletion();
+      renderLab();
+      return;
+    }
+
+    // Piège Cisco IOS : bloquer ip address sur une sous-interface tant que encapsulation dot1Q n'a pas été configurée
+    if (labState.mode === "(config-subif)#" && /^ip\s+add(ress)?\b/i.test(cmd)) {
+      const missingDot1q = labState.steps.some((st) =>
+        st.commands.some((c) => !c.completed && c.requireContext === labState.context && /dot1q/i.test(c.regex.source))
+      );
+      if (missingDot1q) {
+        labState.logs.push({
+          type: "err",
+          text: "% Configuring IP routing on a LAN subinterface is only allowed if that subinterface is already configured as part of an IEEE 802.1Q VLAN (tape d'abord 'encapsulation dot1Q <id>')."
+        });
+        renderLab();
+        return;
+      }
+    }
+
+    // Recherche d'une commande attendue non encore validée
+    let matchedCmd = null;
+    for (const st of labState.steps) {
+      for (const c of st.commands) {
+        if (c.completed) continue;
+        const allowedModes = Array.isArray(c.mode) ? c.mode : [c.mode];
+        const canSwitchFromSubMode = allowedModes.includes("(config)#") && labState.mode.startsWith("(config-") && /^(int|interface|vlan|line|ip\s+default-gateway|spanning-tree)\b/i.test(cmd);
+        const modeOk = allowedModes.includes(labState.mode) || canSwitchFromSubMode;
+        const contextOk = !c.requireContext || c.requireContext === labState.context;
+
+        if (modeOk && contextOk && c.regex.test(cmd)) {
+          matchedCmd = c;
+          break;
+        }
+      }
+      if (matchedCmd) break;
+    }
+
+    if (matchedCmd) {
+      matchedCmd.completed = true;
+      if (matchedCmd.setHostname) labState.deviceName = matchedCmd.setHostname;
+      if (matchedCmd.nextMode) labState.mode = matchedCmd.nextMode;
+      if (matchedCmd.setContext !== undefined) labState.context = matchedCmd.setContext;
+
+      labState.logs.push({
+        type: "ok",
+        text: matchedCmd.feedback || "✓ Commande validée."
+      });
+      checkLabCompletion();
+      renderLab();
+      return;
+    }
+
+    const wrongModeMatch = labState.steps.some((st) => st.commands.some((c) => !c.completed && c.regex.test(cmd)));
+    if (wrongModeMatch) {
+      labState.logs.push({
+        type: "err",
+        text: `% Invalid input detected : cette commande ne s'exécute pas dans le mode actuel ${labState.mode}.`
+      });
+    } else {
+      labState.logs.push({
+        type: "err",
+        text: "% Invalid input detected at '^' marker. Vérifie la syntaxe ou clique sur 'Indice'."
+      });
+    }
+
+    renderLab();
+  }
+
+  function checkLabCompletion() {
+    const allDone = labState.steps.every((st) => st.commands.every((c) => c.completed));
+    if (allDone) {
+      if (!progress.completedLabs) progress.completedLabs = [];
+      if (!progress.completedLabs.includes(currentModule.id)) {
+        progress.completedLabs.push(currentModule.id);
+        saveProgress();
+        updateTabBadges();
+      }
+    }
+  }
+
   // ==================== ÉVÉNEMENTS GLOBAUX ====================
   document.getElementById("btn-home").addEventListener("click", renderDashboard);
   document.getElementById("btn-back-dashboard").addEventListener("click", renderDashboard);
@@ -482,8 +841,8 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("btn-reset-progress").addEventListener("click", () => {
-    if (confirm("Réinitialiser toute ta progression (modules, scores et flashcards) ?")) {
-      progress = { completedModules: [], quizScores: {}, masteredCards: {} };
+    if (confirm("Réinitialiser toute ta progression (modules, scores, flashcards et TP) ?")) {
+      progress = { completedModules: [], completedLabs: [], quizScores: {}, masteredCards: {} };
       saveProgress();
       renderDashboard();
     }
@@ -508,7 +867,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function escapeHtml(str) {
-    return str
+    return String(str ?? "")
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
